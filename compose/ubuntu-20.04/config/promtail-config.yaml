@@ -1,0 +1,91 @@
+# Promtail Configuration for Loki
+# Collects logs from Apache2, System, and Zabbix
+
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+    tenant_id: ubuntu-20-04
+
+scrape_configs:
+  # Apache2 access logs
+  - job_name: apache2-access
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: apache2-access
+          host: ubuntu-20-04
+          service: apache2
+          __path__: /var/log/apache2/access.log
+    pipeline_stages:
+      - regex:
+          expression: '^(?P<remote_addr>[^ ]+) (?P<remote_user>[^ ]+) (?P<user>[^ ]+) \[(?P<timestamp>[^\]]+)\] "(?P<method>[^ ]+) (?P<path>[^ ]+) (?P<protocol>[^"]+)" (?P<status_code>[0-9]+) (?P<content_length>[0-9\-]+) "(?P<referrer>[^"]*)" "(?P<user_agent>[^"]*)"'
+      - labels:
+          status_code:
+          method:
+          path:
+          remote_addr:
+
+  # Apache2 error logs
+  - job_name: apache2-error
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: apache2-error
+          host: ubuntu-20-04
+          service: apache2
+          __path__: /var/log/apache2/error.log
+    pipeline_stages:
+      - regex:
+          expression: '^\[(?P<timestamp>[^\]]+)\] \[(?P<module>[^\]]*):(?P<level>\w+)\] (?P<message>.*)'
+      - labels:
+          level:
+          module:
+
+  # System logs
+  - job_name: system
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: system
+          host: ubuntu-20-04
+          __path__: /var/log/syslog
+    pipeline_stages:
+      - regex:
+          expression: '^(?P<timestamp>\w+\s+\d+\s+[\d:]+) (?P<hostname>[^ ]+) (?P<process>[^:]+): (?P<message>.*)'
+      - labels:
+          process:
+
+  # Zabbix Agent logs
+  - job_name: zabbix-agent
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: zabbix-agent
+          host: ubuntu-20-04
+          service: zabbix
+          __path__: /var/log/zabbix/zabbix_agentd.log
+    pipeline_stages:
+      - regex:
+          expression: '^(?P<timestamp>[\d\-]+\s+[\d:]+) (?P<level>[A-Z]+) \[(?P<pid>\d+)\] (?P<message>.*)'
+      - labels:
+          level:
+
+  # Docker logs (if needed)
+  - job_name: docker
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: docker
+          host: ubuntu-20-04
+          __path__: /var/log/docker.log

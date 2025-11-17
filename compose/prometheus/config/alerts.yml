@@ -1,0 +1,53 @@
+groups:
+  - name: system_alerts
+    interval: 30s
+    rules:
+      # CPU muito alta
+      - alert: HighCPUUsage
+        expr: (100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU alta detectada"
+          description: "CPU está acima de 80% por 5 minutos"
+
+      # Memória crítica
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Memória crítica"
+          description: "Memória acima de 90% por 5 minutos"
+
+      # Disco quase cheio
+      - alert: LowDiskSpace
+        expr: (node_filesystem_avail_bytes{fstype!="tmpfs"} / node_filesystem_size_bytes) * 100 < 10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Espaço em disco baixo"
+          description: "Disco com menos de 10% disponível"
+
+      # Prometheus down
+      - alert: PrometheusDown
+        expr: up{job="prometheus"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus está down"
+          description: "Prometheus não está respondendo"
+
+      # Target down
+      - alert: TargetDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Target {{ $labels.job }} está down"
+          description: "{{ $labels.instance }} está inacessível"
